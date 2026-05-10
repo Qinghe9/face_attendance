@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}教师控制台 - 人脸考勤系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 侧边栏 -->
+    <div class="col-md-2 sidebar">
+        <nav class="nav flex-column">
+            <a class="nav-link active" href="{{ url_for('teacher_dashboard') }}">
+                <i class="fas fa-home me-2"></i>控制台
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_students') }}">
+                <i class="fas fa-users me-2"></i>学生管理
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_courses') }}">
+                <i class="fas fa-book me-2"></i>课程管理
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_attendance') }}">
+                <i class="fas fa-clipboard-list me-2"></i>考勤报表
+            </a>
+        </nav>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="col-md-10 content">
+        <div class="page-header">
+            <h2><i class="fas fa-tachometer-alt me-2"></i>控制台</h2>
+        </div>
+
+        <!-- 统计卡片 -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card blue">
+                    <div class="stat-number">{{ courses|length }}</div>
+                    <div class="stat-label">开设课程</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card green">
+                    <div class="stat-number">{{ registered_students }}</div>
+                    <div class="stat-label">注册学生</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card orange">
+                    <div class="stat-number">{{ today_attendance }}</div>
+                    <div class="stat-label">今日考勤</div>
+                </div>
+            </div>
+                    </div>
+
+        <!-- 各课程出勤率 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-chart-pie me-2"></i>今日各课程出勤率</h5>
+                        <table class="table table-sm mt-3">
+                            <thead>
+                                <tr>
+                                    <th>课程名称</th>
+                                    <th>班级</th>
+                                    <th>应到人数</th>
+                                    <th>实到人数</th>
+                                    <th>出勤率</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for stat in course_stats %}
+                                <tr>
+                                    <td>{{ stat.course_name }}</td>
+                                    <td>{{ stat.class_name }}</td>
+                                    <td>{{ stat.total_students }}</td>
+                                    <td>{{ stat.signed }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ stat.rate >= 80 and 'success' or stat.rate >= 60 and 'warning' or 'danger' }}">
+                                            {{ stat.rate }}%
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快捷操作 -->
+        <div class="row mb-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-bolt me-2"></i>快捷操作</h5>
+                        <div class="row mt-3">
+                            {% for course in courses %}
+                            <div class="col-md-4 mb-3">
+                                <div class="card border-primary">
+                                    <div class="card-body">
+                                        <h6 class="card-title">{{ course.name }}</h6>
+                                        <p class="card-text text-muted">
+                                            <small>{{ course.class_name }}</small>
+                                        </p>
+                                        <a href="{{ url_for('camera_attendance', course_id=course.id) }}"
+                                           class="btn btn-primary btn-sm">
+                                            <i class="fas fa-camera me-1"></i>开始考勤
+                                        </a>
+                                        <a href="{{ url_for('teacher_attendance') }}?course_id={{ course.id }}"
+                                           class="btn btn-outline-secondary btn-sm">
+                                            <i class="fas fa-chart-bar me-1"></i>查看报表
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统信息 -->
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-info-circle me-2"></i>系统信息</h5>
+                        <table class="table table-sm mt-3">
+                            <tr>
+                                <td width="200">系统版本</td>
+                                <td>v1.0.0</td>
+                            </tr>
+                            <tr>
+                                <td>人脸识别框架</td>
+                                <td>FaceNet + MTCNN</td>
+                            </tr>
+                            <tr>
+                                <td>数据库</td>
+                                <td>MySQL</td>
+                            </tr>
+                            <tr>
+                                <td>当前时间</td>
+                                <td id="current-time">-</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function updateTime() {
+        const now = new Date();
+        document.getElementById('current-time').textContent = now.toLocaleString('zh-CN');
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+</script>
+{% endblock %}

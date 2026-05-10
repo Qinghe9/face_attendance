@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}课程管理 - 人脸考勤系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 侧边栏 -->
+    <div class="col-md-2 sidebar">
+        <nav class="nav flex-column">
+            <a class="nav-link" href="{{ url_for('teacher_dashboard') }}">
+                <i class="fas fa-home me-2"></i>控制台
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_students') }}">
+                <i class="fas fa-users me-2"></i>学生管理
+            </a>
+            <a class="nav-link active" href="{{ url_for('teacher_courses') }}">
+                <i class="fas fa-book me-2"></i>课程管理
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_attendance') }}">
+                <i class="fas fa-clipboard-list me-2"></i>考勤报表
+            </a>
+        </nav>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="col-md-10 content">
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <h2><i class="fas fa-book me-2"></i>课程管理</h2>
+            <button class="btn btn-primary" onclick="showAddCourseModal()">
+                <i class="fas fa-plus me-2"></i>添加课程
+            </button>
+        </div>
+
+        <!-- 课程列表 -->
+        <div class="row">
+            {% for course in courses %}
+            <div class="col-md-6 mb-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ course.name }}</h5>
+                        <p class="card-text">
+                            <span class="badge bg-secondary me-2">{{ course.class_name }}</span>
+                            {% if course.location %}
+                            <span class="text-muted"><i class="fas fa-map-marker-alt me-1"></i>{{ course.location }}</span>
+                            {% endif %}
+                        </p>
+                        <p class="text-muted mb-2">
+                            <small><i class="fas fa-clock me-1"></i>{{ course.schedule or '未设置' }}</small>
+                        </p>
+                        <p class="text-muted mb-3">
+                            <small>
+                                正常签到截止: {{ course.start_time }} | 迟到截止: {{ course.late_time }}
+                            </small>
+                        </p>
+                        <hr>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <a href="{{ url_for('teacher_course_students', course_id=course.id) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-users me-1"></i>学生名单
+                                </a>
+                            </div>
+                            <div>
+                                <a href="{{ url_for('camera_attendance', course_id=course.id) }}"
+                                   class="btn btn-sm btn-success">
+                                    <i class="fas fa-camera me-1"></i>考勤
+                                </a>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteCourse({{ course.id }})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not courses %}
+        <div class="card">
+            <div class="card-body text-center text-muted py-5">
+                <i class="fas fa-book-open fa-3x mb-3"></i>
+                <p>暂无课程，请点击上方按钮添加</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 添加课程 Modal -->
+<div class="modal fade" id="addCourseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加课程</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addCourseForm">
+                    <div class="mb-3">
+                        <label class="form-label">课程名称</label>
+                        <input type="text" class="form-control" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">班级</label>
+                        <div class="input-group">
+                            <select class="form-select" name="class_name" id="courseClassSelect" required>
+                                <option value="">请选择班级</option>
+                            </select>
+                            <button class="btn btn-outline-secondary" type="button" onclick="showAddClassModal()">
+                                <i class="fas fa-plus"></i> 新建班级
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">上课时间</label>
+                        <input type="text" class="form-control" name="schedule" placeholder="如: 周一 10:25-12:00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">上课地点</label>
+                        <input type="text" class="form-control" name="location" placeholder="如: B9-513, A11-333" pattern="[A-Za-z]+\d+-\d+" title="格式: 字母+数字-数字，如 B9-513, A11-333">
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="mb-3">
+                                <label class="form-label">正常签到截止</label>
+                                <input type="text" class="form-control" name="start_time" value="10:25:00" placeholder="10:25:00" pattern="[0-2][0-9]:[0-5][0-9]:[0-5][0-9]" title="格式: 10:25:00">
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="mb-3">
+                                <label class="form-label">迟到截止</label>
+                                <input type="text" class="form-control" name="late_time" value="10:40:00" placeholder="10:40:00" pattern="[0-2][0-9]:[0-5][0-9]:[0-5][0-9]" title="格式: 10:40:00">
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitAddCourse()">添加</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 页面加载时获取班级列表
+document.addEventListener('DOMContentLoaded', loadClasses);
+
+async function loadClasses() {
+    try {
+        const resp = await fetch('/api/classes');
+        const result = await resp.json();
+        if (result.success) {
+            updateClassSelect(result.classes);
+        }
+    } catch (e) {
+        console.error('加载班级失败:', e);
+    }
+}
+
+function updateClassSelect(classes) {
+    const select = document.getElementById('courseClassSelect');
+    select.innerHTML = '<option value="">请选择班级</option>';
+    classes.forEach(cls => {
+        const opt = document.createElement('option');
+        opt.value = cls;
+        opt.textContent = cls;
+        select.appendChild(opt);
+    });
+}
+
+function showAddClassModal() {
+    const className = prompt('请输入新班级名称（如：24人工智能1班）：');
+    if (className && className.trim()) {
+        createClass(className.trim());
+    }
+}
+
+async function createClass(className) {
+    try {
+        const resp = await fetch('/api/classes', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({class_name: className})
+        });
+        const result = await resp.json();
+        if (result.success) {
+            alert(`班级 ${className} 创建成功！`);
+            loadClasses();  // 刷新班级列表
+        } else {
+            alert('创建失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('创建失败: ' + e.message);
+    }
+}
+
+function showAddCourseModal() {
+    new bootstrap.Modal(document.getElementById('addCourseModal')).show();
+}
+
+async function submitAddCourse() {
+    const form = document.getElementById('addCourseForm');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+
+    try {
+        const resp = await fetch('/teacher/courses/add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await resp.json();
+        if (result.success) {
+            alert('添加成功');
+            location.reload();
+        } else {
+            alert('添加失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('添加失败: ' + e.message);
+    }
+}
+
+async function deleteCourse(courseId) {
+    if (!confirm('确定要删除该课程吗？')) return;
+
+    try {
+        const resp = await fetch(`/teacher/courses/delete/${courseId}`, { method: 'POST' });
+        const result = await resp.json();
+        if (result.success) {
+            location.reload();
+        } else {
+            alert('删除失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('删除失败: ' + e.message);
+    }
+}
+</script>
+{% endblock %}

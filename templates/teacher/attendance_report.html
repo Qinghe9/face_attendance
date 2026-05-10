@@ -1,0 +1,667 @@
+{% extends "base.html" %}
+
+{% block title %}考勤报表 - 人脸考勤系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 侧边栏 -->
+    <div class="col-md-2 sidebar">
+        <nav class="nav flex-column">
+            <a class="nav-link" href="{{ url_for('teacher_dashboard') }}">
+                <i class="fas fa-home me-2"></i>控制台
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_students') }}">
+                <i class="fas fa-users me-2"></i>学生管理
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_courses') }}">
+                <i class="fas fa-book me-2"></i>课程管理
+            </a>
+            <a class="nav-link active" href="{{ url_for('teacher_attendance') }}">
+                <i class="fas fa-clipboard-list me-2"></i>考勤报表
+            </a>
+        </nav>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="col-md-10 content">
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <h2><i class="fas fa-clipboard-list me-2"></i>考勤报表</h2>
+            <div>
+                {% if current_course %}
+                <button class="btn btn-primary me-2" onclick="showAddAttendance()">
+                    <i class="fas fa-plus me-2"></i>添加补签
+                </button>
+                <a id="exportBtn" href="{{ url_for('teacher_attendance_export', course_id=current_course or '', date=current_date or '') }}"
+                   class="btn btn-success">
+                    <i class="fas fa-file-csv me-2"></i>导出CSV
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 筛选 -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form method="GET" class="row g-3" id="filterForm">
+                    <div class="col-md-3">
+                        <label class="form-label">课程</label>
+                        <select class="form-select" name="course_id" id="courseSelect">
+                            <option value="">全部课程</option>
+                            {% for course in courses %}
+                            <option value="{{ course.id }}" {% if current_course == course.id %}selected{% endif %}>
+                                {{ course.name }} ({{ course.class_name }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">日期筛选</label>
+                        <select class="form-select" name="date_type" id="dateTypeSelect">
+                            <option value="single" {% if not start_date and not end_date %}selected{% endif %}>单日</option>
+                            <option value="range" {% if start_date and end_date %}selected{% endif %}>日期范围</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3" id="singleDateField">
+                        <label class="form-label">日期</label>
+                        <input type="date" class="form-control" name="date" value="{{ current_date }}">
+                    </div>
+                    <div class="col-md-3" id="semesterSelectField" style="display:none;">
+                        <label class="form-label">学期预设</label>
+                        <select class="form-select" id="semesterSelect" onchange="applySemester()">
+                            <option value="">自定义</option>
+                            <option value="first">第一学期 (8月-次年1月)</option>
+                            <option value="second">第二学期 (2月-7月)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end" id="dateRangeFields" style="display:none;">
+                        <div class="row g-3 w-100">
+                            <div class="col-6">
+                                <input type="date" class="form-control" name="start_date" id="startDateInput" value="{{ start_date }}">
+                            </div>
+                            <div class="col-6">
+                                <input type="date" class="form-control" name="end_date" id="endDateInput" value="{{ end_date }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary">查询</button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="resetFilters()">重置</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 考勤统计 -->
+        {% if current_course and stats %}
+        <div class="row mb-4">
+            <div class="col-md-2">
+                <div class="stat-card green">
+                    <div class="stat-number">{{ stats.normal }}</div>
+                    <div class="stat-label">正常</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="stat-card orange">
+                    <div class="stat-number">{{ stats.late }}</div>
+                    <div class="stat-label">迟到</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="stat-card blue">
+                    <div class="stat-number">{{ stats.leave }}</div>
+                    <div class="stat-label">请假</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="stat-card red">
+                    <div class="stat-number">{{ stats.absent }}</div>
+                    <div class="stat-label">缺勤</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card purple">
+                    <div class="stat-number">{{ stats.rate }}%</div>
+                    <div class="stat-label">出勤率</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 学期视图：课时列表 -->
+        <div id="semesterView">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5><i class="fas fa-calendar-alt me-2"></i>课时列表</h5>
+                <div>
+                    <span class="text-muted" id="courseInfo"></span>
+                </div>
+            </div>
+            <div id="sessionsList" class="mb-3">
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-spinner fa-spin fa-2x"></i>
+                    <p class="mt-2">加载中...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 课时详情：签到名单 + 缺勤名单 -->
+        <div id="sessionDetail" style="display:none;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5><i class="fas fa-clock me-2" id="detailTitle"></i></h5>
+                <button class="btn btn-outline-secondary btn-sm" onclick="backToSessions()">
+                    <i class="fas fa-arrow-left me-1"></i>返回课时列表
+                </button>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="stat-card green">
+                        <div class="stat-number" id="detailSigned">0</div>
+                        <div class="stat-label">已签到</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card red">
+                        <div class="stat-number" id="detailAbsent">0</div>
+                        <div class="stat-label">缺勤</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card purple">
+                        <div class="stat-number" id="detailTotal">0</div>
+                        <div class="stat-label">应到人数</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 签到名单 -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h6 class="card-title text-success"><i class="fas fa-check-circle me-2"></i>签到名单</h6>
+                    <div id="signedList" class="row mt-3"></div>
+                </div>
+            </div>
+
+            <!-- 缺勤名单 -->
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="card-title text-danger"><i class="fas fa-times-circle me-2"></i>缺勤名单</h6>
+                    <div id="absentList" class="row mt-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 单日视图：考勤记录列表 -->
+        <div id="singleDayView">
+            <div class="card">
+                <div class="card-body">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>学号</th>
+                                <th>姓名</th>
+                                <th>课程</th>
+                                <th>签到时间</th>
+                                <th>考勤状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for record in records %}
+                            <tr>
+                                <td>{{ record.to_dict().student_no }}</td>
+                                <td>{{ record.to_dict().student_name }}</td>
+                                <td>{{ record.to_dict().course_name }}</td>
+                                <td>{{ record.to_dict().sign_time }}</td>
+                                <td>
+                                    {% if record.status == '正常' %}
+                                    <span class="badge bg-success">正常</span>
+                                    {% elif record.status == '迟到' %}
+                                    <span class="badge bg-warning">迟到</span>
+                                    {% elif record.status == '请假' %}
+                                    <span class="badge bg-info">请假</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">{{ record.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if record.photo_path %}
+                                    <button class="btn btn-sm btn-outline-info" onclick="showPhoto('{{ record.photo_path }}')">
+                                        <i class="fas fa-image"></i>
+                                    </button>
+                                    {% endif %}
+                                    <button class="btn btn-sm btn-outline-primary" onclick="editAttendance({{ record.id }}, '{{ record.status }}')">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% if not records %}
+                    <div class="text-center text-muted py-5">
+                        <i class="fas fa-clipboard fa-3x mb-3"></i>
+                        <p>暂无考勤记录</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 修改考勤 Modal -->
+<div class="modal fade" id="editAttendanceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">修改考勤记录</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editAttendanceId">
+                <div class="mb-3">
+                    <label class="form-label">考勤状态</label>
+                    <select class="form-select" id="editStatus">
+                        <option value="正常">正常</option>
+                        <option value="迟到">迟到</option>
+                        <option value="请假">请假</option>
+                        <option value="缺勤">缺勤</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">签到时间</label>
+                    <input type="datetime-local" class="form-control" id="editSignTime">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitEditAttendance()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加补签 Modal -->
+<div class="modal fade" id="addAttendanceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加补签记录</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">课程</label>
+                    <select class="form-select" id="addCourseId">
+                        {% for course in courses %}
+                        <option value="{{ course.id }}" {% if current_course == course.id %}selected{% endif %}>
+                            {{ course.name }} ({{ course.class_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">学号</label>
+                    <input type="text" class="form-control" id="addStudentNo" placeholder="输入学号">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">考勤状态</label>
+                    <select class="form-select" id="addStatus">
+                        <option value="正常">正常</option>
+                        <option value="迟到">迟到</option>
+                        <option value="请假">请假</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">签到时间</label>
+                    <input type="datetime-local" class="form-control" id="addSignTime">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitAddAttendance()">添加</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 照片查看 Modal -->
+<div class="modal fade" id="photoModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">签到照片</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="photoImage" src="" alt="签到照片" style="max-width: 100%;">
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 页面加载时初始化显示状态
+document.addEventListener('DOMContentLoaded', function() {
+    toggleDateType();
+    updateExportLink();
+    // 根据URL参数决定显示模式
+    const urlParams = new URLSearchParams(window.location.search);
+    const startDate = urlParams.get('start_date');
+    const endDate = urlParams.get('end_date');
+    const courseId = urlParams.get('course_id');
+    const singleDate = urlParams.get('date');
+
+    if (startDate && endDate && courseId) {
+        // 学期视图
+        document.getElementById('semesterView').style.display = '';
+        document.getElementById('singleDayView').style.display = 'none';
+        loadSessions(courseId, startDate, endDate);
+    } else {
+        // 单日视图
+        document.getElementById('semesterView').style.display = 'none';
+        document.getElementById('sessionDetail').style.display = 'none';
+        document.getElementById('singleDayView').style.display = '';
+    }
+});
+
+// 加载课时列表
+async function loadSessions(courseId, startDate, endDate) {
+    const container = document.getElementById('sessionsList');
+    const semesterView = document.getElementById('semesterView');
+    const singleDayView = document.getElementById('singleDayView');
+    const courseInfo = document.getElementById('courseInfo');
+
+    semesterView.style.display = '';
+    singleDayView.style.display = 'none';
+    container.innerHTML = '<div class="text-center text-muted py-5"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-2">加载中...</p></div>';
+
+    try {
+        const resp = await fetch(`/api/attendance/sessions?course_id=${courseId}&start_date=${startDate}&end_date=${endDate}`);
+        const data = await resp.json();
+
+        if (!data.success || data.sessions.length === 0) {
+            container.innerHTML = '<div class="text-center text-muted py-5"><i class="fas fa-calendar-times fa-3x mb-3"></i><p>暂无课时记录</p></div>';
+            courseInfo.textContent = '';
+            return;
+        }
+
+        courseInfo.textContent = `${data.course_name} (${data.class_name}) - 共 ${data.sessions.length} 次课`;
+
+        let html = '<div class="row">';
+        data.sessions.forEach(function(session) {
+            const rateColor = session.rate >= 80 ? 'bg-success' : (session.rate >= 50 ? 'bg-warning' : 'bg-danger');
+            html += `
+            <div class="col-md-4 mb-3">
+                <div class="card session-card" onclick="loadSessionDetail('${courseId}', '${session.session_key}')" style="cursor:pointer;">
+                    <div class="card-body text-center">
+                        <h6 class="card-title"><i class="fas fa-clock me-2"></i>${session.session_label}</h6>
+                        <div class="row mt-3">
+                            <div class="col-4">
+                                <div class="text-success fw-bold">${session.signed}</div>
+                                <small class="text-muted">已签到</small>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-danger fw-bold">${session.absent}</div>
+                                <small class="text-muted">缺勤</small>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-primary fw-bold">${session.rate}%</div>
+                                <small class="text-muted">出勤率</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        });
+        html += '</div>';
+        container.innerHTML = html;
+    } catch (e) {
+        container.innerHTML = '<div class="alert alert-danger">加载失败: ' + e + '</div>';
+    }
+}
+
+// 加载某个课时的详情
+async function loadSessionDetail(courseId, sessionKey) {
+    const detailDiv = document.getElementById('sessionDetail');
+    const semesterView = document.getElementById('semesterView');
+    const sessionsList = document.getElementById('sessionsList');
+
+    sessionsList.style.display = 'none';
+    detailDiv.style.display = '';
+
+    document.getElementById('detailTitle').textContent = '加载中...';
+
+    try {
+        const resp = await fetch(`/api/attendance/session_detail?course_id=${courseId}&session_key=${sessionKey}`);
+        const data = await resp.json();
+
+        if (!data.success) {
+            alert('加载失败: ' + data.message);
+            return;
+        }
+
+        document.getElementById('detailTitle').textContent = data.session_label;
+        document.getElementById('detailSigned').textContent = data.signed.length;
+        document.getElementById('detailAbsent').textContent = data.absent.length;
+        document.getElementById('detailTotal').textContent = data.total_students;
+
+        // 签到名单
+        let signedHtml = '';
+        if (data.signed.length === 0) {
+            signedHtml = '<div class="col-12 text-muted">无</div>';
+        }
+        data.signed.forEach(function(s) {
+            const badge = s.status === '正常' ? 'bg-success' : 'bg-warning';
+            signedHtml += `<div class="col-md-3 mb-2"><span class="badge ${badge} me-1">${s.status}</span>${s.student_no} ${s.name}</div>`;
+        });
+        document.getElementById('signedList').innerHTML = signedHtml;
+
+        // 缺勤名单
+        let absentHtml = '';
+        if (data.absent.length === 0) {
+            absentHtml = '<div class="col-12 text-muted">无</div>';
+        }
+        data.absent.forEach(function(s) {
+            absentHtml += `<div class="col-md-3 mb-2"><span class="badge bg-danger me-1">缺勤</span>${s.student_no} ${s.name}</div>`;
+        });
+        document.getElementById('absentList').innerHTML = absentHtml;
+    } catch (e) {
+        alert('加载失败: ' + e);
+    }
+}
+
+// 返回课时列表
+function backToSessions() {
+    document.getElementById('sessionDetail').style.display = 'none';
+    document.getElementById('sessionsList').style.display = '';
+}
+
+// 切换单日/日期范围
+function toggleDateType() {
+    const dateType = document.getElementById('dateTypeSelect').value;
+    const singleField = document.getElementById('singleDateField');
+    const rangeFields = document.getElementById('dateRangeFields');
+    const semesterField = document.getElementById('semesterSelectField');
+
+    if (dateType === 'single') {
+        singleField.style.display = '';
+        rangeFields.style.display = 'none';
+        semesterField.style.display = 'none';
+    } else {
+        singleField.style.display = 'none';
+        rangeFields.style.display = '';
+        semesterField.style.display = '';
+        document.querySelector('input[name="date"]').value = '';
+    }
+    updateExportLink();
+}
+
+// 应用学期预设
+function applySemester() {
+    const semester = document.getElementById('semesterSelect').value;
+    const startInput = document.getElementById('startDateInput');
+    const endInput = document.getElementById('endDateInput');
+    const now = new Date();
+    const year = now.getFullYear();
+
+    if (semester === 'first') {
+        startInput.value = `${year}-08-01`;
+        endInput.value = `${year + 1}-01-31`;
+    } else if (semester === 'second') {
+        startInput.value = `${year}-02-01`;
+        endInput.value = `${year}-07-31`;
+    }
+    updateExportLink();
+}
+
+// 更新导出链接
+function updateExportLink() {
+    const exportBtn = document.getElementById('exportBtn');
+    if (!exportBtn) return;
+    const courseId = document.getElementById('courseSelect').value;
+    const dateType = document.getElementById('dateTypeSelect').value;
+
+    if (dateType === 'single') {
+        const date = document.querySelector('input[name="date"]').value;
+        exportBtn.href = `/teacher/attendance/export?course_id=${courseId}&date=${date}`;
+    } else {
+        const startDate = document.getElementById('startDateInput').value;
+        const endDate = document.getElementById('endDateInput').value;
+        exportBtn.href = `/teacher/attendance/export?course_id=${courseId}&start_date=${startDate}&end_date=${endDate}`;
+    }
+}
+
+// 重置筛选
+function resetFilters() {
+    document.getElementById('courseSelect').value = '';
+    document.getElementById('dateTypeSelect').value = 'single';
+    document.querySelector('input[name="date"]').value = '';
+    document.getElementById('startDateInput').value = '';
+    document.getElementById('endDateInput').value = '';
+    document.getElementById('semesterSelect').value = '';
+    toggleDateType();
+    updateExportLink();
+    backToSessions();
+}
+
+// 日期类型切换时也要更新导出链接
+document.getElementById('dateTypeSelect').addEventListener('change', function() {
+    toggleDateType();
+    updateExportLink();
+    backToSessions();
+    const urlParams = new URLSearchParams(window.location.search);
+    const courseId = document.getElementById('courseSelect').value;
+    const dateType = document.getElementById('dateTypeSelect').value;
+    if (dateType === 'range' && courseId) {
+        const startDate = document.getElementById('startDateInput').value;
+        const endDate = document.getElementById('endDateInput').value;
+        if (startDate && endDate) {
+            loadSessions(courseId, startDate, endDate);
+        }
+    }
+});
+
+// 课程变化时更新导出链接
+document.getElementById('courseSelect').addEventListener('change', function() {
+    updateExportLink();
+    const dateType = document.getElementById('dateTypeSelect').value;
+    if (dateType === 'range') {
+        const courseId = document.getElementById('courseSelect').value;
+        const startDate = document.getElementById('startDateInput').value;
+        const endDate = document.getElementById('endDateInput').value;
+        if (courseId && startDate && endDate) {
+            loadSessions(courseId, startDate, endDate);
+        }
+    }
+});
+
+function showPhoto(path) {
+    // 提取文件名（兼容已存绝对路径和仅文件名的记录）
+    var parts = path.split(/[\\/]/);
+    var filename = parts[parts.length - 1];
+    document.getElementById('photoImage').src = '/attendance_photos/' + filename;
+    new bootstrap.Modal(document.getElementById('photoModal')).show();
+}
+
+// 编辑考勤Modal
+function editAttendance(id, currentStatus) {
+    document.getElementById('editAttendanceId').value = id;
+    document.getElementById('editStatus').value = currentStatus;
+    new bootstrap.Modal(document.getElementById('editAttendanceModal')).show();
+}
+
+// 提交修改考勤
+async function submitEditAttendance() {
+    const id = document.getElementById('editAttendanceId').value;
+    const status = document.getElementById('editStatus').value;
+    const signTime = document.getElementById('editSignTime').value;
+
+    try {
+        const resp = await fetch(`/api/attendance/update/${id}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                status: status,
+                sign_time: signTime
+            })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('editAttendanceModal')).hide();
+            location.reload();
+        } else {
+            alert('修改失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('修改失败: ' + e);
+    }
+}
+
+// 补签Modal
+function showAddAttendance() {
+    document.getElementById('addStudentNo').value = '';
+    document.getElementById('addStatus').value = '正常';
+    document.getElementById('addSignTime').value = new Date().toISOString().slice(0, 16);
+    new bootstrap.Modal(document.getElementById('addAttendanceModal')).show();
+}
+
+// 提交补签
+async function submitAddAttendance() {
+    const studentNo = document.getElementById('addStudentNo').value;
+    const status = document.getElementById('addStatus').value;
+    const signTime = document.getElementById('addSignTime').value;
+    const courseId = document.getElementById('addCourseId').value;
+
+    if (!studentNo) {
+        alert('请输入学号');
+        return;
+    }
+
+    try {
+        const resp = await fetch('/api/attendance/add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                student_no: studentNo,
+                course_id: parseInt(courseId),
+                status: status,
+                sign_time: signTime
+            })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('addAttendanceModal')).hide();
+            location.reload();
+        } else {
+            alert('添加失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('添加失败: ' + e);
+    }
+}
+</script>
+{% endblock %}
