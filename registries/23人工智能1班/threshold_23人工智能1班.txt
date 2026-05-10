@@ -1,0 +1,55 @@
+注册库共 58 人
+最佳阈值: 0.400
+召回率目标: 95.0%
+误识率目标: 5.0%
+--------------------------------------------------
+Threshold = 0.400: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.416: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.432: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.448: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.464: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.480: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.496: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.512: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.528: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.544: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.560: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.576: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.592: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.608: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.624: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.640: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.656: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.672: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.688: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.704: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.720: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.736: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.752: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.768: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.784: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.800: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.816: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.832: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.848: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.864: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.880: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.896: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.912: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.928: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.944: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.960: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.976: Recall = 0.0000, FPR = 0.0000
+Threshold = 0.992: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.008: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.024: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.040: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.056: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.072: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.088: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.104: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.120: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.136: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.152: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.168: Recall = 0.0000, FPR = 0.0000
+Threshold = 1.184: Recall = 0.0000, FPR = 0.0000

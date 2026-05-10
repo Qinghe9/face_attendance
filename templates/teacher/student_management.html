@@ -1,0 +1,586 @@
+{% extends "base.html" %}
+
+{% block title %}学生管理 - 人脸考勤系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 侧边栏 -->
+    <div class="col-md-2 sidebar">
+        <nav class="nav flex-column">
+            <a class="nav-link" href="{{ url_for('teacher_dashboard') }}">
+                <i class="fas fa-home me-2"></i>控制台
+            </a>
+            <a class="nav-link active" href="{{ url_for('teacher_students') }}">
+                <i class="fas fa-users me-2"></i>学生管理
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_courses') }}">
+                <i class="fas fa-book me-2"></i>课程管理
+            </a>
+            <a class="nav-link" href="{{ url_for('teacher_attendance') }}">
+                <i class="fas fa-clipboard-list me-2"></i>考勤报表
+            </a>
+        </nav>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="col-md-10 content">
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <h2><i class="fas fa-users me-2"></i>学生管理</h2>
+            <button class="btn btn-success" onclick="showQuickAddModal()">
+                <i class="fas fa-user-plus me-2"></i>添加学生并注册
+            </button>
+        </div>
+
+        <!-- 筛选 -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form method="GET" class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">班级筛选</label>
+                        <select class="form-select" name="class_name" onchange="this.form.submit()">
+                            <option value="">全部班级</option>
+                            {% for cls in all_classes %}
+                            <option value="{{ cls }}" {% if current_class == cls %}selected{% endif %}>{{ cls }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 学生列表 -->
+        <div class="card">
+            <div class="card-body">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>学号</th>
+                            <th>姓名</th>
+                            <th>班级</th>
+                            <th>人脸状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td>{{ student.student_no }}</td>
+                            <td>{{ student.name }}</td>
+                            <td>{{ student.class_name }}</td>
+                            <td>
+                                {% if student.is_registered %}
+                                <span class="badge bg-success"><i class="fas fa-check me-1"></i>已注册</span>
+                                {% else %}
+                                <span class="badge bg-warning"><i class="fas fa-clock me-1"></i>未注册</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary" onclick="editStudent({{ student.id }}, '{{ student.student_no }}', '{{ student.name }}', '{{ student.class_name }}')">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent({{ student.id }})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if not students %}
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-user-slash fa-3x mb-3"></i>
+                    <p>暂无学生数据</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 人脸注册 Modal -->
+<div class="modal fade" id="faceRegisterModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">人脸注册</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <video id="registerVideo" width="100%" height="300" autoplay playsinline style="background:#000;border-radius:8px;"></video>
+                        <canvas id="registerCanvas" width="320" height="240" style="display:none;"></canvas>
+                        <div class="mt-3 text-center">
+                            <button class="btn btn-primary" id="captureBtn" disabled>
+                                <i class="fas fa-camera me-2"></i>拍照注册
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">选择学生</label>
+                            <select class="form-select" id="faceRegisterStudent">
+                                <option value="">请选择学生</option>
+                                {% for student in students %}
+                                <option value="{{ student.id }}">{{ student.student_no }} - {{ student.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div id="registerResult" class="alert" style="display:none;"></div>
+                        <div class="text-muted">
+                            <small>
+                                <i class="fas fa-info-circle me-1"></i>
+                                请确保光线充足，正对摄像头，保持面部清晰。
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑学生 Modal -->
+<div class="modal fade" id="editStudentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>编辑学生信息</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editStudentId">
+                <div class="mb-3">
+                    <label class="form-label">学号</label>
+                    <input type="text" class="form-control" id="editStudentNo" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">姓名</label>
+                    <input type="text" class="form-control" id="editStudentName" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">班级</label>
+                    <select class="form-select" id="editStudentClass">
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">密码（留空则不修改）</label>
+                    <input type="password" class="form-control" id="editStudentPassword">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitEditStudent()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 快速添加并注册人脸 Modal -->
+<div class="modal fade" id="quickAddModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>添加学生并注册</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-5">
+                        <video id="quickAddVideo" width="100%" height="280" autoplay playsinline style="background:#000;border-radius:8px;"></video>
+                        <canvas id="quickAddCanvas" width="320" height="240" style="display:none;"></canvas>
+                        <div class="mt-3 text-center">
+                            <button class="btn btn-success" id="quickAddCaptureBtn" disabled>
+                                <i class="fas fa-camera me-2"></i>拍照
+                            </button>
+                        </div>
+                        <div class="text-muted mt-2 text-center">
+                            <small><i class="fas fa-info-circle me-1"></i>请确保光线充足，正对摄像头</small>
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <form id="quickAddForm">
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="form-label">学号</label>
+                                    <input type="text" class="form-control" name="student_no" id="quickAddStudentNo" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">姓名</label>
+                                    <input type="text" class="form-control" name="name" id="quickAddName" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">班级</label>
+                                <div class="input-group">
+                                    <select class="form-select" name="class_name" id="quickAddClass" required>
+                                        <option value="">请选择班级</option>
+                                    </select>
+                                    <button class="btn btn-outline-secondary" type="button" onclick="quickAddNewClass()">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">密码（默认123456）</label>
+                                <input type="password" class="form-control" name="password" value="123456">
+                            </div>
+                            <div id="quickAddResult" class="alert" style="display:none;"></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-success" id="quickAddSubmitBtn" onclick="submitQuickAdd()">
+                    <i class="fas fa-user-plus me-2"></i>添加并注册
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let mediaStream = null;
+let quickAddMediaStream = null;
+let capturedImageData = null;
+
+// 页面加载时获取班级列表
+document.addEventListener('DOMContentLoaded', loadClassesForQuickAdd);
+
+async function loadClassesForQuickAdd() {
+    try {
+        const resp = await fetch('/api/classes');
+        const result = await resp.json();
+        if (result.success) {
+            updateQuickAddClassSelect(result.classes);
+        }
+    } catch (e) {
+        console.error('加载班级失败:', e);
+    }
+}
+
+function updateQuickAddClassSelect(classes) {
+    const selectIds = ['quickAddClass'];
+    selectIds.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select) {
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">请选择班级</option>';
+            classes.forEach(cls => {
+                const opt = document.createElement('option');
+                opt.value = cls;
+                opt.textContent = cls;
+                select.appendChild(opt);
+            });
+            if (currentVal) select.value = currentVal;
+        }
+    });
+}
+
+async function quickAddNewClass() {
+    const className = prompt('请输入新班级名称（如：24人工智能1班）：');
+    if (className && className.trim()) {
+        try {
+            const resp = await fetch('/api/classes', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({class_name: className.trim()})
+            });
+            const result = await resp.json();
+            if (result.success) {
+                alert(`班级 ${className} 创建成功！`);
+                loadClassesForQuickAdd();  // 刷新班级列表
+            } else {
+                alert('创建失败: ' + result.message);
+            }
+        } catch (e) {
+            alert('创建失败: ' + e.message);
+        }
+    }
+}
+
+// 显示快速添加弹窗
+function showQuickAddModal() {
+    capturedImageData = null;
+    new bootstrap.Modal(document.getElementById('quickAddModal')).show();
+    initQuickAddCamera();
+}
+
+async function initQuickAddCamera() {
+    try {
+        quickAddMediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        const video = document.getElementById('quickAddVideo');
+        video.srcObject = quickAddMediaStream;
+        document.getElementById('quickAddCaptureBtn').disabled = false;
+    } catch (e) {
+        alert('无法访问摄像头: ' + e.message);
+    }
+}
+
+// 拍照
+document.getElementById('quickAddCaptureBtn')?.addEventListener('click', function() {
+    const video = document.getElementById('quickAddVideo');
+    const canvas = document.getElementById('quickAddCanvas');
+    canvas.getContext('2d').drawImage(video, 0, 0, 320, 240);
+    capturedImageData = canvas.toDataURL('image/jpeg');
+
+    const resultDiv = document.getElementById('quickAddResult');
+    resultDiv.style.display = 'block';
+    resultDiv.className = 'alert alert-success';
+    resultDiv.innerHTML = '<i class="fas fa-check me-2"></i>照片已 capture，可以提交了';
+});
+
+// 提交快速添加
+async function submitQuickAdd() {
+    const form = document.getElementById('quickAddForm');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+
+    if (!capturedImageData) {
+        alert('请先拍照！');
+        return;
+    }
+
+    if (!data.student_no || !data.name || !data.class_name) {
+        alert('请填写完整信息！');
+        return;
+    }
+
+    const submitBtn = document.getElementById('quickAddSubmitBtn');
+    submitBtn.disabled = true;
+    const resultDiv = document.getElementById('quickAddResult');
+    resultDiv.style.display = 'block';
+    resultDiv.className = 'alert alert-info';
+    resultDiv.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>正在注册...';
+
+    try {
+        const resp = await fetch('/api/register/student_with_face', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                student_no: data.student_no,
+                name: data.name,
+                class_name: data.class_name,
+                password: data.password || '123456',
+                image: capturedImageData
+            })
+        });
+        const result = await resp.json();
+
+        if (result.success) {
+            resultDiv.className = 'alert alert-success';
+            resultDiv.innerHTML = '<i class="fas fa-check me-2"></i>' + result.message;
+            setTimeout(() => {
+                location.reload();
+            }, 1500);
+        } else {
+            resultDiv.className = 'alert alert-danger';
+            resultDiv.innerHTML = '<i class="fas fa-times me-2"></i>' + result.message;
+            submitBtn.disabled = false;
+        }
+    } catch (e) {
+        resultDiv.className = 'alert alert-danger';
+        resultDiv.innerHTML = '<i class="fas fa-times me-2"></i>注册失败: ' + e.message;
+        submitBtn.disabled = false;
+    }
+}
+
+// 关闭弹窗时停止摄像头
+document.getElementById('quickAddModal')?.addEventListener('hidden.bs.modal', function() {
+    if (quickAddMediaStream) {
+        quickAddMediaStream.getTracks().forEach(track => track.stop());
+        quickAddMediaStream = null;
+    }
+    capturedImageData = null;
+});
+
+// 显示添加学生弹窗
+function showAddModal() {
+    loadClassesForQuickAdd();  // 刷新班级列表
+    new bootstrap.Modal(document.getElementById('addStudentModal')).show();
+}
+
+// 提交添加学生
+async function submitAddStudent() {
+    const form = document.getElementById('addStudentForm');
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+
+    try {
+        const resp = await fetch('/teacher/students/add', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await resp.json();
+        if (result.success) {
+            alert('添加成功');
+            location.reload();
+        } else {
+            alert('添加失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('添加失败: ' + e.message);
+    }
+}
+
+// 编辑学生
+async function editStudent(id, studentNo, name, className) {
+    document.getElementById('editStudentId').value = id;
+    document.getElementById('editStudentNo').value = studentNo;
+    document.getElementById('editStudentName').value = name;
+
+    // 加载班级列表到编辑弹窗
+    await loadClassesForEdit();
+    document.getElementById('editStudentClass').value = className;
+
+    document.getElementById('editStudentPassword').value = '';
+    new bootstrap.Modal(document.getElementById('editStudentModal')).show();
+}
+
+async function loadClassesForEdit() {
+    const select = document.getElementById('editStudentClass');
+    if (select.options.length > 1) return; // 已加载
+
+    try {
+        const resp = await fetch('/api/classes');
+        const result = await resp.json();
+        if (result.success) {
+            result.classes.forEach(cls => {
+                const opt = document.createElement('option');
+                opt.value = cls;
+                opt.textContent = cls;
+                select.appendChild(opt);
+            });
+        }
+    } catch (e) {
+        console.error('加载班级失败:', e);
+    }
+}
+
+// 提交编辑学生
+async function submitEditStudent() {
+    const id = document.getElementById('editStudentId').value;
+    const name = document.getElementById('editStudentName').value;
+    const className = document.getElementById('editStudentClass').value;
+    const password = document.getElementById('editStudentPassword').value;
+
+    if (!name || !className) {
+        alert('请填写完整信息');
+        return;
+    }
+
+    try {
+        const resp = await fetch(`/teacher/students/update/${id}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                name: name,
+                class_name: className,
+                password: password
+            })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('editStudentModal')).hide();
+            location.reload();
+        } else {
+            alert('修改失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('修改失败: ' + e);
+    }
+}
+
+// 删除学生
+async function deleteStudent(id) {
+    if (!confirm('确定要删除该学生吗？')) return;
+
+    try {
+        const resp = await fetch(`/teacher/students/delete/${id}`, { method: 'POST' });
+        const result = await resp.json();
+        if (result.success) {
+            location.reload();
+        } else {
+            alert('删除失败: ' + result.message);
+        }
+    } catch (e) {
+        alert('删除失败: ' + e.message);
+    }
+}
+
+// 显示人脸注册弹窗
+function showFaceRegisterModal() {
+    new bootstrap.Modal(document.getElementById('faceRegisterModal')).show();
+    initCamera();
+}
+
+// 初始化摄像头
+async function initCamera() {
+    try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        const video = document.getElementById('registerVideo');
+        video.srcObject = mediaStream;
+        document.getElementById('captureBtn').disabled = false;
+    } catch (e) {
+        alert('无法访问摄像头: ' + e.message);
+    }
+}
+
+// 拍照注册
+document.getElementById('captureBtn')?.addEventListener('click', async function() {
+    const video = document.getElementById('registerVideo');
+    const canvas = document.getElementById('registerCanvas');
+    const studentSelect = document.getElementById('faceRegisterStudent');
+    const studentId = studentSelect.value;
+    const resultDiv = document.getElementById('registerResult');
+
+    if (!studentId) {
+        alert('请先选择学生');
+        return;
+    }
+
+    // 截取画面
+    canvas.getContext('2d').drawImage(video, 0, 0, 320, 240);
+    const imageData = canvas.toDataURL('image/jpeg');
+
+    // 显示结果
+    resultDiv.style.display = 'block';
+    resultDiv.className = 'alert alert-info';
+    resultDiv.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>正在注册...';
+
+    try {
+        const resp = await fetch('/api/register/face', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ student_id: studentId, image: imageData })
+        });
+        const result = await resp.json();
+
+        if (result.success) {
+            resultDiv.className = 'alert alert-success';
+            resultDiv.innerHTML = '<i class="fas fa-check me-2"></i>' + result.message;
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            resultDiv.className = 'alert alert-danger';
+            resultDiv.innerHTML = '<i class="fas fa-times me-2"></i>' + result.message;
+        }
+    } catch (e) {
+        resultDiv.className = 'alert alert-danger';
+        resultDiv.innerHTML = '<i class="fas fa-times me-2"></i>注册失败: ' + e.message;
+    }
+});
+
+// 关闭弹窗时停止摄像头
+document.getElementById('faceRegisterModal')?.addEventListener('hidden.bs.modal', function() {
+    if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+    }
+});
+</script>
+{% endblock %}

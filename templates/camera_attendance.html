@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时考勤 - 人脸考勤系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #67b168;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+        }
+        body {
+            background: #f5f7fa;
+            font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
+        }
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), #357abd);
+            color: white;
+            padding: 15px 0;
+        }
+        .video-section {
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+        }
+        #video {
+            width: 100%;
+            display: block;
+        }
+        #canvas {
+            display: none;
+        }
+        .overlay-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        .overlay-info .status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: pulse 1.5s infinite;
+        }
+        .status.idle { background: #666; animation: none; }
+        .status.active { background: #67b168; }
+        .status.detected { background: #f39c12; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .controls {
+            padding: 15px;
+            background: white;
+            border-radius: 12px;
+            margin-top: 15px;
+        }
+        .stats-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .stats-card h3 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 0;
+        }
+        .stats-card p {
+            margin: 5px 0 0;
+            color: #666;
+        }
+        .student-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .student-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+        }
+        .student-item.signed {
+            background: #f0fff4;
+        }
+        .student-item .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+        }
+        .student-item.signed .avatar {
+            background: var(--success-color);
+            color: white;
+        }
+        .student-item .info {
+            flex: 1;
+        }
+        .student-item .name {
+            font-weight: 500;
+        }
+        .student-item .time {
+            font-size: 0.8rem;
+            color: #888;
+        }
+        .student-item .badge {
+            font-size: 0.75rem;
+        }
+        .result-toast {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 1000;
+            min-width: 280px;
+        }
+        .btn-control {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-user-check me-2"></i>实时考勤</h4>
+                    <p class="mb-0 mt-1"><small>{{ course.name }} - {{ course.class_name }}</small></p>
+                </div>
+                <a href="{{ url_for('teacher_courses') }}" class="btn btn-outline-light">
+                    <i class="fas fa-arrow-left me-2"></i>返回
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mt-4">
+        <div class="row">
+            <!-- 左侧：视频区域 -->
+            <div class="col-lg-8">
+                <div class="video-section">
+                    <video id="video" autoplay playsinline></video>
+                    <canvas id="canvas" width="640" height="480" style="display:none;"></canvas>
+                    <div class="overlay-info">
+                        <span class="status idle" id="statusIndicator"></span>
+                        <span id="statusText">等待开始</span>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <div class="row">
+                        <div class="col-4">
+                            <button class="btn btn-success btn-control w-100" id="startBtn" onclick="startAttendance()">
+                                <i class="fas fa-play me-2"></i>开始考勤
+                            </button>
+                            <button class="btn btn-danger btn-control w-100" id="stopBtn" onclick="stopAttendance()" style="display:none;">
+                                <i class="fas fa-stop me-2"></i>结束考勤
+                            </button>
+                        </div>
+                        <div class="col-8">
+                            <div class="alert alert-info mb-0" id="attendanceInfo">
+                                <i class="fas fa-info-circle me-2"></i>
+                                点击"开始考勤"后，系统将自动识别已注册学生的人脸
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：统计和名单 -->
+            <div class="col-lg-4">
+                <!-- 统计 -->
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <div class="stats-card" style="background:#e8f4fd;">
+                            <h3 style="color:var(--primary-color);" id="signedCount">0</h3>
+                            <p>已签到</p>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="stats-card" style="background:#fff3e0;">
+                            <h3 style="color:var(--warning-color);" id="unsignedCount">0</h3>
+                            <p>未签到</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 学生名单 -->
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-list me-2"></i>学生签到名单</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="student-list" id="studentList">
+                            <div class="text-center text-muted py-4">
+                                <i class="fas fa-users fa-2x mb-2"></i>
+                                <p class="mb-0">暂无数据</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果提示 -->
+    <div class="result-toast" id="resultToast"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let mediaStream = null;
+        let isRunning = false;
+        let attendanceStarted = false;
+        let courseId = {{ course.id }};
+        let recognizedStudents = new Set();
+        let livenessFrames = [];  // 活体检测帧缓冲区
+        let lastLivenessCheck = 0;  // 上次活体检测时间
+
+        // 初始化摄像头
+        async function initCamera() {
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: 'user' }
+                });
+                document.getElementById('video').srcObject = mediaStream;
+            } catch (e) {
+                showToast('无法访问摄像头: ' + e.message, 'danger');
+            }
+        }
+
+        // 开始考勤
+        async function startAttendance() {
+            if (!attendanceStarted) {
+                try {
+                    const resp = await fetch('/api/attendance/start', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ course_id: courseId })
+                    });
+                    const result = await resp.json();
+                    if (result.success) {
+                        attendanceStarted = true;
+                        recognizedStudents.clear();
+                        livenessFrames = [];  // 清空活体检测帧缓冲区
+                        document.getElementById('studentList').innerHTML = `
+                            <div class="text-center text-muted py-4">
+                                <i class="fas fa-users fa-2x mb-2"></i>
+                                <p class="mb-0">暂无数据</p>
+                            </div>
+                        `;
+                        updateStats();
+                    }
+                } catch (e) {
+                    console.error('开始考勤失败:', e);
+                }
+            }
+
+            isRunning = true;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block';
+            document.getElementById('statusIndicator').className = 'status active';
+            document.getElementById('statusText').textContent = '考勤中...';
+            document.getElementById('attendanceInfo').className = 'alert alert-success mb-0';
+            document.getElementById('attendanceInfo').innerHTML =
+                '<i class="fas fa-check-circle me-2"></i>考勤进行中，请让学生正对摄像头签到';
+
+            recognizeLoop();
+        }
+
+        // 结束考勤
+        async function stopAttendance() {
+            isRunning = false;
+            livenessFrames = [];  // 清空活体检测帧缓冲区
+
+            // 调用后端结束考勤API
+            try {
+                await fetch('/api/attendance/end', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ course_id: courseId })
+                });
+            } catch (e) {
+                console.error('结束考勤失败:', e);
+            }
+
+            document.getElementById('startBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('statusIndicator').className = 'status idle';
+            document.getElementById('statusText').textContent = '已结束';
+            document.getElementById('attendanceInfo').className = 'alert alert-secondary mb-0';
+            document.getElementById('attendanceInfo').innerHTML =
+                '<i class="fas fa-info-circle me-2"></i>考勤已结束';
+        }
+
+        // 人脸识别循环
+        async function recognizeLoop() {
+            if (!isRunning) return;
+
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // 截取当前帧
+            ctx.drawImage(video, 0, 0, 640, 480);
+            const imageData = canvas.toDataURL('image/jpeg');
+
+            // 每500ms捕获一帧用于活体检测（累积5帧后进行一次活体检测）
+            livenessFrames.push(imageData);
+            if (livenessFrames.length > 5) {
+                livenessFrames.shift();
+            }
+
+            try {
+                const resp = await fetch('/api/attendance/recognize', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        course_id: courseId,
+                        image: imageData,
+                        images: livenessFrames  // 发送多帧用于活体检测
+                    })
+                });
+                const result = await resp.json();
+
+                // 活体检测未通过，仅提示但不阻止签到
+                if (!result.liveness_passed) {
+                    showToast('活体检测未通过（请眨眼+张嘴）', 'warning');
+                }
+
+                // 处理识别成功且新签到的学生
+                if (result.faces) {
+                    for (const face of result.faces) {
+                        if (face.recognized && face.is_new && !recognizedStudents.has(face.student_no)) {
+                            recognizedStudents.add(face.student_no);
+                            showToast(`签到成功: ${face.name} (${face.status})`, 'success');
+                            updateStudentList(face);
+                            updateStats();
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error('识别失败:', e);
+            }
+
+            // 每秒识别一次
+            setTimeout(recognizeLoop, 1000);
+        }
+
+        // 更新学生名单显示（只显示姓名）
+        function updateStudentList(result) {
+            const list = document.getElementById('studentList');
+
+            // 如果是第一个学生，清空列表
+            if (recognizedStudents.size === 1) {
+                list.innerHTML = '';
+            }
+
+            const item = document.createElement('div');
+            item.className = 'student-item signed';
+            item.id = 'student-' + result.student_no;
+            item.innerHTML = `
+                <div class="avatar"><i class="fas fa-check"></i></div>
+                <div class="info">
+                    <div class="name">${result.name}</div>
+                </div>
+            `;
+            list.insertBefore(item, list.firstChild);
+        }
+
+        // 更新统计
+        async function updateStats() {
+            try {
+                const resp = await fetch(`/api/attendance/status/${courseId}`);
+                const result = await resp.json();
+                if (result.success) {
+                    document.getElementById('signedCount').textContent = result.stats.total;
+                    document.getElementById('unsignedCount').textContent = result.stats.unsigned || 0;
+
+                    // 重建已签到学生名单（页面刷新后恢复，只显示姓名）
+                    if (result.signed_list && result.signed_list.length > 0) {
+                        const list = document.getElementById('studentList');
+                        list.innerHTML = '';
+                        result.signed_list.forEach(s => {
+                            recognizedStudents.add(s.student_no);
+                            const item = document.createElement('div');
+                            item.className = 'student-item signed';
+                            item.id = 'student-' + s.student_no;
+                            item.innerHTML = `
+                                <div class="avatar"><i class="fas fa-check"></i></div>
+                                <div class="info">
+                                    <div class="name">${s.student_name}</div>
+                                </div>
+                            `;
+                            list.insertBefore(item, list.firstChild);
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error('获取状态失败:', e);
+            }
+        }
+
+        // 显示Toast提示
+        function showToast(message, type) {
+            const toast = document.getElementById('resultToast');
+            toast.innerHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            setTimeout(() => {
+                toast.innerHTML = '';
+            }, 3000);
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('load', async () => {
+            await initCamera();
+            updateStats();
+        });
+
+        // 页面关闭时释放摄像头
+        window.addEventListener('beforeunload', () => {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>
