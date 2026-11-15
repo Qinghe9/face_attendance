@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="520" viewBox="0 0 1280 520" role="img" aria-labelledby="title desc">
+  <title id="title">Face Attendance 智能人脸考勤系统</title>
+  <desc id="desc">由抽象摄像头、识别框、数据节点和考勤面板组成的项目封面，不含真人图像。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071426"/><stop offset=".55" stop-color="#102a43"/><stop offset="1" stop-color="#0b3b49"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#49c6ff"/><stop offset="1" stop-color="#5ee6a8"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1280" height="520" rx="26" fill="url(#bg)"/>
+  <circle cx="1130" cy="70" r="180" fill="#1d6f78" opacity=".16"/><circle cx="1060" cy="470" r="250" fill="#0f88b8" opacity=".09"/>
+  <g opacity=".18" stroke="#74d9ff"><path d="M0 92h1280M0 184h1280M0 276h1280M0 368h1280M0 460h1280"/><path d="M92 0v520M184 0v520M276 0v520M368 0v520M460 0v520M552 0v520M644 0v520M736 0v520M828 0v520M920 0v520M1012 0v520M1104 0v520M1196 0v520"/></g>
+  <g transform="translate(84 92)">
+    <rect width="68" height="8" rx="4" fill="url(#accent)"/>
+    <text x="0" y="86" fill="#fff" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="54" font-weight="700">智能人脸考勤系统</text>
+    <text x="2" y="130" fill="#9fe5ff" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" letter-spacing="2">FACE ATTENDANCE</text>
+    <text x="2" y="194" fill="#c5d8e5" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="22">MTCNN 检测 · FaceNet 表征 · 活体检测 · 课程考勤</text>
+    <g transform="translate(0 242)" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17"><rect width="138" height="42" rx="21" fill="#123e57" stroke="#3ebcff"/><text x="69" y="27" text-anchor="middle" fill="#dff7ff">Flask Web</text><rect x="152" width="138" height="42" rx="21" fill="#123e57" stroke="#5ee6a8"/><text x="221" y="27" text-anchor="middle" fill="#e4fff3">PyTorch</text><rect x="304" width="138" height="42" rx="21" fill="#123e57" stroke="#ffc86b"/><text x="373" y="27" text-anchor="middle" fill="#fff3d8">MySQL</text></g>
+  </g>
+  <g transform="translate(790 78)">
+    <rect width="390" height="350" rx="28" fill="#0b1f33" stroke="#3f7187" stroke-width="2"/><rect x="24" y="24" width="342" height="52" rx="14" fill="#102f46"/><circle cx="52" cy="50" r="7" fill="#5ee6a8" filter="url(#glow)"/><text x="72" y="57" fill="#d8f4ff" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17">实时考勤会话</text>
+    <g transform="translate(40 104)" stroke="url(#accent)" stroke-width="4" fill="none"><path d="M0 48V8Q0 0 8 0h40M160 0h40q8 0 8 8v40M208 160v40q0 8-8 8h-40M48 208H8q-8 0-8-8v-40"/><circle cx="104" cy="82" r="38"/><path d="M42 184c8-42 31-62 62-62s54 20 62 62"/></g>
+    <g transform="translate(274 111)"><rect width="72" height="72" rx="16" fill="#123c4b" stroke="#5ee6a8"/><path d="M20 38l11 11 23-27" fill="none" stroke="#5ee6a8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text x="36" y="96" text-anchor="middle" fill="#9feec5" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="15">已签到</text></g>
+    <g transform="translate(267 238)" font-family="Segoe UI,Microsoft YaHei,sans-serif"><text fill="#86a9bc" font-size="14">识别置信度</text><text y="40" fill="#fff" font-size="30" font-weight="700">0.93</text><rect y="55" width="84" height="7" rx="4" fill="#23495c"/><rect y="55" width="70" height="7" rx="4" fill="url(#accent)"/></g>
+  </g>
+  <text x="1192" y="485" text-anchor="end" fill="#6d9bb0" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14">PRIVACY-AWARE DEMO · NO PORTRAITS</text>
+</svg>
