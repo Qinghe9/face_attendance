@@ -55,8 +55,6 @@ flowchart LR
 
 ## 📈 实验可视化
 
-README 仅展示匿名统计和算法曲线，不展示任何真人照片。
-
 <table>
   <tr>
     <td align="center"><img src="visualizations/04_dataset_distribution.png" alt="数据集划分统计" /></td>
@@ -67,8 +65,6 @@ README 仅展示匿名统计和算法曲线，不展示任何真人照片。
     <td align="center"><sub>召回率、误识率与 ROC 曲线</sub></td>
   </tr>
 </table>
-
-> 图表来自项目的实验输出。阈值应结合实际注册库重新标定，不建议直接将示例值用于生产环境。
 
 ## 🚀 快速开始
 
